@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Date in Paris - Buğlem & Ömer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { overflow: hidden; background: #140c12; font-family: 'Poppins', sans-serif; color: #fff; }
+    #canvas-container { position: fixed; inset: 0; z-index: 1; cursor: grab; }
+    #canvas-container:active { cursor: grabbing; }
+
+    .screen {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    .hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    /* 1. GİRİŞ EKRANI */
+    #intro-screen {
+      background: radial-gradient(circle at center, #3b1e32 0%, #140c12 100%);
+      text-align: center; padding: 20px;
+    }
+    .title-card {
+      max-width: 480px; padding: 38px 30px; border-radius: 24px;
+      background: rgba(255, 255, 255, 0.07); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 25px 60px rgba(0,0,0,0.55);
+    }
+    h1.main-title {
+      font-family: 'Playfair Display', serif; font-size: 2.8rem; margin-bottom: 12px;
+      background: linear-gradient(135deg, #fff 20%, #ffc2d1 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #e63956, #ff6b81); color: #fff;
+      border: none; padding: 11px 26px; font-size: 0.92rem; font-weight: 600;
+      border-radius: 50px; cursor: pointer; box-shadow: 0 8px 20px rgba(230, 57, 86, 0.45);
+      transition: transform 0.2s ease;
+    }
+    .btn-primary:hover { transform: scale(1.04); }
+
+    /* 2. ZARF EKRANI */
+    #envelope-screen { background: #f3e5e8; color: #2b1d24; }
+    .envelope {
+      position: relative; width: 310px; height: 200px; background: #fff;
+      border-radius: 12px; box-shadow: 0 20px 45px rgba(0,0,0,0.18);
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      border: 2px solid #f0d6dc; transition: transform 0.3s;
+    }
+    .envelope:hover { transform: scale(1.03); }
+    .envelope-flap {
+      position: absolute; top: 0; left: 0; width: 0; height: 0;
+      border-left: 153px solid transparent; border-right: 153px solid transparent;
+      border-top: 110px solid #f9eef0; transform-origin: top; transition: transform 0.5s ease; z-index: 2;
+    }
+    .envelope.open .envelope-flap { transform: rotateX(180deg); z-index: 0; }
+    .wax-seal {
+      position: relative; z-index: 3; width: 66px; height: 66px; background: #d62839;
+      color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-family: 'Playfair Display', serif; font-weight: 700; font-size: 0.88rem;
+      box-shadow: 0 6px 15px rgba(214, 40, 57, 0.4);
+    }
+    .envelope.open .wax-seal { opacity: 0; }
+
+    .invite-card {
+      position: fixed; background: #fff; color: #222; width: 320px; padding: 30px 24px;
+      border-radius: 18px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+      z-index: 15; transform: scale(0.8); opacity: 0; pointer-events: none; transition: all 0.4s ease;
+    }
+    .invite-card.show { transform: scale(1); opacity: 1; pointer-events: auto; }
+    .invite-card h2 { font-family: 'Playfair Display', serif; font-size: 1.65rem; margin: 8px 0 20px; }
+    .btn-group { display: flex; gap: 12px; justify-content: center; }
+    .btn-no {
+      background: #eee; color: #555; border: none; padding: 12px 24px;
+      border-radius: 50px; font-weight: 600; cursor: pointer;
+    }
+
+    /* 3. UÇAK BİLETİ */
+    #ticket-screen { background: rgba(20, 12, 18, 0.85); backdrop-filter: blur(8px); }
+    .boarding-pass {
+      width: 340px; background: #fff; color: #222; border-radius: 20px;
+      overflow: hidden; box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+    }
+    .bp-header {
+      background: #e63956; color: #fff; padding: 14px 22px;
+      display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 600; letter-spacing: 1.5px;
+    }
+    .bp-body { padding: 24px 22px; }
+    .bp-route { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .airport-code { font-size: 2.2rem; font-weight: 700; }
+    .bp-details { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 2px dashed #e0e0e0; padding-top: 16px; font-size: 0.85rem; }
+
+    /* 4. OYUN İÇİ KONTROLLER */
+    #hud {
+      position: fixed; top: 20px; left: 20px; z-index: 8;
+      background: rgba(25, 16, 23, 0.8); backdrop-filter: blur(8px);
+      padding: 10px 20px; border-radius: 24px; border: 1px solid rgba(255,255,255,0.2);
+      text-align: left; max-width: 350px;
+    }
+    #hud-title { font-family: 'Playfair Display', serif; font-size: 1.05rem; color: #ffc2d1; }
+    #hud-sub { font-size: 0.78rem; color: #eee; margin-top: 2px; }
+
+    .upload-pill {
+      display: inline-block; margin-top: 8px; background: rgba(230, 57, 86, 0.85);
+      color: #fff; font-size: 0.72rem; font-weight: 600; padding: 5px 12px;
+      border-radius: 20px; cursor: pointer; transition: background 0.2s;
+    }
+    .upload-pill:hover { background: #e63956; }
+
+    #action-btn {
+      position: fixed; bottom: 85px; right: 12%; z-index: 12;
+      background: #fff; color: #222; border: 3px solid #e63956;
+      padding: 14px 26px; border-radius: 50px; font-weight: 600; font-size: 0.95rem;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35); cursor: pointer;
+      animation: pulseBtn 1.5s infinite;
+    }
+    @keyframes pulseBtn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    #controls-hint {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 8;
+      background: rgba(0,0,0,0.68); padding: 8px 18px; border-radius: 20px; font-size: 0.78rem;
+      white-space: nowrap;
+    }
+
+    /* SAĞ ÜST KÖŞEYE ALINAN KOMPAKT NOT VE BİLGİ KARTI */
+    #overlay-card {
+      position: fixed; top: 20px; right: 20px; z-index: 20;
+      display: flex; align-items: flex-start; justify-content: flex-end;
+      pointer-events: none;
+    }
+    .paper-note {
+      background: rgba(255, 253, 247, 0.94); color: #2b1d24;
+      width: 295px; max-width: 295px;
+      padding: 14px 18px; border-radius: 16px; text-align: center;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.4); pointer-events: auto;
+      border: 1px solid #eadfd5;
+    }
+    .handwriting {
+      font-family: 'Caveat', cursive; font-size: 1.38rem; color: #3a262f;
+      margin: 6px 0 12px; line-height: 1.2;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <!-- 1. GİRİŞ -->
+  <div id="intro-screen" class="screen">
+    <div class="title-card">
+      <div style="font-size:0.8rem; letter-spacing:2px; color:#f7a8b8; margin-bottom:8px;">SURPRISE</div>
+      <h1 class="main-title">A Date in Paris</h1>
+      <p style="font-size:0.92rem; color:#ddd; margin-bottom:26px;">Sadece senin için hazırlanmış küçük bir Paris hikayesi.</p>
+      <button class="btn-primary" onclick="goEnvelope()">Yalnızken aç 💌</button>
+    </div>
+  </div>
+
+  <!-- 2. ZARF -->
+  <div id="envelope-screen" class="screen hidden">
+    <div class="envelope" id="envelope" onclick="openEnvelope()">
+      <div class="envelope-flap"></div>
+      <div class="wax-seal" id="seal-name">Buğlem</div>
+    </div>
+    <div class="invite-card" id="invite-card">
+      <div style="font-size:0.85rem; color:#777;" id="sender-text">Ömer sana bir Paris buluşması gönderdi:</div>
+      <h2>Gidelim mi? 🇫🇷</h2>
+      <div class="btn-group">
+        <button class="btn-primary" onclick="goTicket()">Evet ❤️</button>
+        <button class="btn-no" id="no-btn" onmouseover="dodgeNo()" onclick="dodgeNo()">Hayır</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. UÇAK BİLETİ -->
+  <div id="ticket-screen" class="screen hidden">
+    <div class="boarding-pass">
+      <div class="bp-header"><span>BOARDING PASS</span><span>FIRST CLASS</span></div>
+      <div class="bp-body">
+        <div class="bp-route">
+          <div><div class="airport-code">IST</div><div style="font-size:0.75rem; color:#777;">İSTANBUL</div></div>
+          <div style="font-size:1.5rem; color:#e63956;">✈️</div>
+          <div style="text-align:right;"><div class="airport-code">PAR</div><div style="font-size:0.75rem; color:#777;">PARIS</div></div>
+        </div>
+        <div class="bp-details">
+          <div><div style="font-size:0.7rem; color:#888;">YOLCULAR</div><b id="ticket-names">Buğlem & Ömer</b></div>
+          <div><div style="font-size:0.7rem; color:#888;">KAPI / KOLTUK</div><b>LOVE • 01</b></div>
+        </div>
+        <button class="btn-primary" style="width:100%; margin-top:20px;" onclick="startFlight()">Hadi gidelim 🛫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. OYUN İÇİ HUD -->
+  <div id="hud" class="hidden">
+    <div id="hud-title">BUĞLEM & ÖMER</div>
+    <div id="hud-sub">İleri yürü (W veya Yukarı Ok) → Sağdaki kafeye yaklaş ☕</div>
+    <label class="upload-pill">
+      📸 Galeriye Fotoğraf Seç (Maks. 5)
+      <input type="file" id="photo-picker" accept="image/*" multiple style="display:none" onchange="handlePhotoUpload(event)">
+    </label>
+  </div>
+
+  <button id="action-btn" class="hidden" onclick="triggerAction()">Buraya Otur ☕</button>
+  <div id="controls-hint" class="hidden">Yürüme: <b>W A S D</b> / <b>Ok Tuşları</b> • Kamera: <b>Mouse ile Sürükle</b></div>
+
+  <div id="overlay-card" class="hidden">
+    <div class="paper-note" id="overlay-content"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    const CONFIG = {
+      herName: "Buğlem",
+      hisName: "Ömer",
+      coffeeNote: "İlk buluşmamızdan beri bana hâlâ bir kahve borcun var ☕❤️",
+      hugMessage: "Paris'in kalbinde, Eyfel'in ışıkları altında hep böyle yan yana... Seni çok seviyorum Buğlem! ❤️",
+      galleryPhotos: [
+        { file: "foto1.jpg", title: "Küçük Ömer 🦁💛❤️", date: "Çocukluk Anısı", bg: "#ff9a9e" },
+        { file: "foto2.jpg", title: "En Güzel Gülüşün ✨", date: "2025", bg: "#a18cd1" },
+        { file: "foto3.jpg", title: "Birlikte En Güzel An 🌊", date: "2025", bg: "#fbc2eb" },
+        { file: "foto4.jpg", title: "Her Anımız Özel ❤️", date: "2026", bg: "#ffecd2" },
+        { file: "foto5.jpg", title: "Buğlem & Ömer", date: "Paris 2026", bg: "#f6d365" }
+      ]
+    };
+
+    document.getElementById("seal-name").innerText = CONFIG.herName;
+    document.getElementById("sender-text").innerText = `${CONFIG.hisName} sana bir Paris buluşması gönderdi:`;
+    document.getElementById("ticket-names").innerText = `${CONFIG.herName} & ${CONFIG.hisName}`;
+    document.getElementById("hud-title").innerText = `${CONFIG.herName.toUpperCase()} & ${CONFIG.hisName.toUpperCase()}`;
+
+    let state = "INTRO";
+    let currentZone = null;
+    let activeSceneType = null;
+    let sceneTimer = 0;
+
+    let camYaw = 0;
+    let camPitch = 0;
+    let isDragging = false;
+    let prevMouseX = 0;
+    let prevMouseY = 0;
+
+    const canvasContainer = document.getElementById("canvas-container");
+    canvasContainer.addEventListener("mousedown", (e) => {
+      isDragging = true;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+    });
+    window.addEventListener("mouseup", () => { isDragging = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevMouseX;
+      const dy = e.clientY - prevMouseY;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+
+      camYaw -= dx * 0.0055;
+      camPitch = Math.max(-0.45, Math.min(0.65, camPitch + dy * 0.0045));
+    });
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
+      if (id) document.getElementById(id).classList.remove('hidden');
+    }
+    function goEnvelope() { state = "ENVELOPE"; showScreen("envelope-screen"); }
+    function openEnvelope() {
+      document.getElementById("envelope").classList.add("open");
+      setTimeout(() => document.getElementById("invite-card").classList.add("show"), 400);
+    }
+    function dodgeNo() {
+      const b = document.getElementById("no-btn");
+      b.style.transform = `translate(${(Math.random()-0.5)*160}px, ${(Math.random()-0.5)*100}px)`;
+    }
+    function goTicket() { state = "TICKET"; showScreen("ticket-screen"); }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xfce1e4);
+    scene.fog = new THREE.FogExp2(0xfce1e4, 0.0042);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 600);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    canvasContainer.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xfff8fa, 0x7d5e69, 1.0));
+    const sun = new THREE.DirectionalLight(0xfff2e2, 1.05);
+    sun.position.set(35, 65, 30);
+    sun.castShadow = true;
+    scene.add(sun);
+
+    function createCobbleTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = "#544e59"; ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        const offset = (y / 32) % 2 === 0 ? 0 : 24;
+        for (let x = -24; x < 256; x += 48) {
+          const shade = 95 + Math.floor(Math.random() * 28);
+          ctx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade + 6})`;
+          ctx.beginPath(); ctx.roundRect(x + offset + 3, y + 3, 42, 26, 6); ctx.fill();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 55);
+      return tex;
+    }
+
+    function createFacadeTexture(baseColor) {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext("2d");
+      ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 256, 512);
+      ctx.fillStyle = "rgba(0,0,0,0.08)";
+      for (let y = 120; y < 512; y += 128) ctx.fillRect(0, y, 256, 6);
+      for (let row = 0; row < 3; row++) {
+        for (let col = 0; col < 3; col++) {
+          const wx = 26 + col * 76, wy = 40 + row * 135;
+          ctx.fillStyle = "#3a4759"; ctx.fillRect(wx, wy, 52, 85);
+          ctx.fillStyle = (row + col) % 2 === 0 ? "#ffe8b3" : "#6c7a89";
+          ctx.fillRect(wx + 4, wy + 4, 44, 77);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(wx + 24, wy, 4, 85); ctx.fillRect(wx, wy + 40, 52, 4);
+          ctx.strokeStyle = "#1f1f1f"; ctx.lineWidth = 3;
+          ctx.strokeRect(wx - 4, wy + 52, 60, 34);
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    const galleryMaterials = [];
+
+    function createGalleryPhotoMaterial(photoObj) {
+      const c = document.createElement("canvas");
+      c.width = 512; c.height = 640;
+      const ctx = c.getContext("2d");
+      const grd = ctx.createLinearGradient(0, 0, 0, 640);
+      grd.addColorStop(0, photoObj.bg); grd.addColorStop(1, "#fff1f5");
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, 512, 640);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.7)";
+      ctx.lineWidth = 12;
+      ctx.strokeRect(24, 24, 464, 592);
+
+      ctx.fillStyle = "#3a1c28";
+      ctx.font = "64px Georgia";
+      ctx.textAlign = "center";
+      ctx.fillText("📸", 256, 220);
+      ctx.font = "bold 36px Georgia";
+      ctx.fillText(photoObj.title, 256, 320);
+      ctx.font = "28px Georgia";
+      ctx.fillText(`${CONFIG.herName} & ${CONFIG.hisName}`, 256, 385);
+      ctx.font = "22px Georgia";
+      ctx.fillStyle = "#6e3b4e";
+      ctx.fillText(photoObj.date, 256, 445);
+
+      const fallbackTex = new THREE.CanvasTexture(c);
+      const mat = new THREE.MeshBasicMaterial({ map: fallbackTex });
+      galleryMaterials.push(mat);
+
+      const loader = new THREE.TextureLoader();
+      loader.load(
+        photoObj.file,
+        (loadedTex) => { mat.map = loadedTex; mat.needsUpdate = true; },
+        undefined,
+        () => {}
+      );
+      return mat;
+    }
+
+    // Tarayıcı üzerinden anında fotoğraf seçip çerçevelere yerleştirme
+    function handlePhotoUpload(event) {
+      const files = Array.from(event.target.files).slice(0, 5);
+      files.forEach((file, idx) => {
+        if (!galleryMaterials[idx]) return;
+        const url = URL.createObjectURL(file);
+        const loader = new THREE.TextureLoader();
+        loader.load(url, (tex) => {
+          galleryMaterials[idx].map = tex;
+          galleryMaterials[idx].needsUpdate = true;
+        });
+      });
+      if (files.length > 0) {
+        document.getElementById("hud-sub").innerText = `${files.length} fotoğraf Louvre galerisine yerleştirildi! 🖼️`;
+      }
+    }
+
+    const flightGroup = new THREE.Group();
+    const parisGroup = new THREE.Group();
+    const corridorGroup = new THREE.Group();
+    scene.add(flightGroup);
+    scene.add(parisGroup);
+    scene.add(corridorGroup);
+    parisGroup.visible = false;
+    corridorGroup.visible = false;
+
+    const plane = new THREE.Group();
+    const fBody = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 4.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    fBody.rotation.x = Math.PI / 2; plane.add(fBody);
+    const fNose = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), new THREE.MeshStandardMaterial({ color: 0xe63956 }));
+    fNose.position.z = 2.3; plane.add(fNose);
+    const fWing = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.12, 1.1), new THREE.MeshStandardMaterial({ color: 0xe63956 }));
+    plane.add(fWing);
+    const fTail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.3, 0.8), new THREE.MeshStandardMaterial({ color: 0xe63956 }));
+    fTail.position.set(0, 0.65, -1.9); plane.add(fTail);
+    flightGroup.add(plane);
+
+    const clouds = [];
+    for (let i = 0; i < 32; i++) {
+      const cl = new THREE.Mesh(new THREE.SphereGeometry(1.5 + Math.random() * 1.8, 12, 12), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      cl.position.set((Math.random() - 0.5) * 38, (Math.random() - 0.5) * 14 - 3, Math.random() * 80 - 20);
+      flightGroup.add(cl); clouds.push(cl);
+    }
+
+    function createEiffelTower() {
+      const tower = new THREE.Group();
+      const iron = new THREE.MeshStandardMaterial({ color: 0x4e3b31, metalness: 0.6, roughness: 0.35 });
+      const gold = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+
+      function beam(p1, p2, w) {
+        const d = new THREE.Vector3().subVectors(p2, p1);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, d.length(), w), iron);
+        m.position.copy(p1).add(p2).multiplyScalar(0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+        tower.add(m);
+      }
+
+      const tiers = [{ y: 0, w: 13.5 }, { y: 13, w: 8.4 }, { y: 28, w: 4.6 }, { y: 50, w: 1.5 }, { y: 60, w: 0.3 }];
+      for (let i = 0; i < tiers.length - 1; i++) {
+        const y0 = tiers[i].y, w0 = tiers[i].w, y1 = tiers[i+1].y, w1 = tiers[i+1].w;
+        const b0 = [new THREE.Vector3(-w0,y0,-w0), new THREE.Vector3(w0,y0,-w0), new THREE.Vector3(w0,y0,w0), new THREE.Vector3(-w0,y0,w0)];
+        const b1 = [new THREE.Vector3(-w1,y1,-w1), new THREE.Vector3(w1,y1,-w1), new THREE.Vector3(w1,y1,w1), new THREE.Vector3(-w1,y1,w1)];
+        for (let c = 0; c < 4; c++) beam(b0[c], b1[c], 0.55 - i * 0.08);
+        const segs = i === 2 ? 5 : 3;
+        for (let s = 0; s < segs; s++) {
+          const tA = s / segs, tB = (s + 1) / segs;
+          for (let f = 0; f < 4; f++) {
+            const nf = (f + 1) % 4;
+            const p1 = new THREE.Vector3().lerpVectors(b0[f], b1[f], tA);
+            const p2 = new THREE.Vector3().lerpVectors(b0[nf], b1[nf], tA);
+            const p3 = new THREE.Vector3().lerpVectors(b0[f], b1[f], tB);
+            const p4 = new THREE.Vector3().lerpVectors(b0[nf], b1[nf], tB);
+            beam(p1, p4, 0.22); beam(p2, p3, 0.22); beam(p3, p4, 0.25);
+          }
+        }
+      }
+
+      [13, 28, 50].forEach((y, idx) => {
+        const sz = [18, 10.4, 3.8][idx];
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(sz, 1.1, sz), iron);
+        deck.position.y = y; tower.add(deck);
+        const lightStrip = new THREE.Mesh(new THREE.BoxGeometry(sz + 0.25, 0.25, sz + 0.25), gold);
+        lightStrip.position.y = y + 0.35; tower.add(lightStrip);
+      });
+
+      for (let f = 0; f < 4; f++) {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(7.0, 0.38, 8, 24, Math.PI), iron);
+        arch.position.y = 4.4; arch.rotation.y = (f * Math.PI) / 2;
+        if (f === 0) arch.position.z = 10.2;
+        if (f === 1) arch.position.x = 10.2;
+        if (f === 2) arch.position.z = -10.2;
+        if (f === 3) arch.position.x = -10.2;
+        tower.add(arch);
+      }
+
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.35, 9, 8), iron);
+      tip.position.y = 64.5; tower.add(tip);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 16), gold);
+      beacon.position.y = 69; tower.add(beacon);
+
+      for (let i = 0; i < 65; i++) {
+        const h = 4 + Math.random() * 46, r = 11.5 * (1 - h / 56);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), gold);
+        dot.position.set((Math.random() - 0.5) * r * 1.6, h, (Math.random() - 0.5) * r * 1.6);
+        tower.add(dot);
+      }
+      return tower;
+    }
+
+    const eiffel = createEiffelTower();
+    eiffel.position.set(0, 0, -142);
+    parisGroup.add(eiffel);
+
+    const road = new THREE.Mesh(
+      new THREE.BoxGeometry(11, 0.5, 185),
+      new THREE.MeshStandardMaterial({ map: createCobbleTexture(), roughness: 0.85 })
+    );
+    road.position.set(0, -0.25, -68); road.receiveShadow = true; parisGroup.add(road);
+
+    [-8.8, 8.8].forEach(x => {
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.65, 185), new THREE.MeshStandardMaterial({ color: 0xe6dce0 }));
+      sw.position.set(x, -0.17, -68); sw.receiveShadow = true; parisGroup.add(sw);
+    });
+
+    const facadeColors = ["#f7ede2", "#f5cac3", "#ffe5d9", "#ede0d4"];
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.6 });
+
+    for (let z = 8; z >= -112; z -= 15) {
+      [-16.2, 16.2].forEach((x, idx) => {
+        if (x > 0 && Math.abs(z - (-18)) < 10) return;
+        if (x < 0 && Math.abs(z - (-48)) < 12) return;
+        const h = 13;
+        const tex = createFacadeTexture(facadeColors[(Math.abs(z) + idx) % facadeColors.length]);
+        const building = new THREE.Mesh(new THREE.BoxGeometry(8.5, h, 12.5), new THREE.MeshStandardMaterial({ map: tex }));
+        building.position.set(x, h / 2, z); parisGroup.add(building);
+
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 6.2, 3.2, 4), roofMat);
+        roof.rotation.y = Math.PI / 4; roof.position.set(x, h + 1.6, z); parisGroup.add(roof);
+      });
+
+      [-5.9, 5.9].forEach(lx => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 4.2), new THREE.MeshStandardMaterial({ color: 0x1b4332 }));
+        pole.position.set(lx, 2.1, z); parisGroup.add(pole);
+        const lantern = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.55, 6), new THREE.MeshBasicMaterial({ color: 0xffe082 }));
+        lantern.position.set(lx, 4.3, z); parisGroup.add(lantern);
+      });
+    }
+
+    const cafe = new THREE.Group();
+    cafe.position.set(9.4, 0.15, -18);
+
+    const cafeHouse = new THREE.Mesh(new THREE.BoxGeometry(6.5, 11, 12), new THREE.MeshStandardMaterial({ color: 0xfff1e6 }));
+    cafeHouse.position.set(3.6, 5.5, 0); cafe.add(cafeHouse);
+
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 10.5), new THREE.MeshStandardMaterial({ color: 0xd62839 }));
+    awning.position.set(-0.6, 3.8, 0); awning.rotation.z = -0.22; cafe.add(awning);
+
+    const table = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.12, 24), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    table.position.set(-1.3, 1.05, 0); cafe.add(table);
+    const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 1.05), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+    tLeg.position.set(-1.3, 0.52, 0); cafe.add(tLeg);
+
+    const tableItems = new THREE.Group();
+    const saucerL = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    saucerL.position.set(-1.3, 1.13, -0.52); tableItems.add(saucerL);
+    const cupL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0xe63956 }));
+    cupL.position.set(-1.3, 1.24, -0.52); tableItems.add(cupL);
+
+    const saucerR = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.04, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    saucerR.position.set(-1.3, 1.13, 0.35); tableItems.add(saucerR);
+    const movingCup = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0xe63956 }));
+    movingCup.position.set(-1.3, 1.24, 0.35); tableItems.add(movingCup);
+
+    const noteCvs = document.createElement("canvas");
+    noteCvs.width = 512; noteCvs.height = 360;
+    const nctx = noteCvs.getContext("2d");
+    nctx.fillStyle = "#fffdf2"; nctx.fillRect(0, 0, 512, 360);
+    nctx.strokeStyle = "#e63956"; nctx.lineWidth = 8; nctx.strokeRect(14, 14, 484, 332);
+    nctx.fillStyle = "#2b1d24"; nctx.font = "italic bold 34px Georgia"; nctx.textAlign = "center";
+    nctx.fillText(CONFIG.herName + " ❤️", 256, 95);
+    nctx.font = "28px Georgia";
+    nctx.fillText("İlk buluşmamızdan beri", 256, 165);
+    nctx.fillText("bana hâlâ bir kahve", 256, 210);
+    nctx.fillText("borcun var... ☕", 256, 255);
+
+    const hiddenNote = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.015, 0.42),
+      new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(noteCvs) })
+    );
+    hiddenNote.position.set(-1.3, 1.155, 0.35);
+    hiddenNote.scale.set(0.35, 1, 0.35);
+    tableItems.add(hiddenNote);
+    tableItems.visible = false;
+    cafe.add(tableItems);
+
+    [-1.25, 1.25].forEach(zOff => {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.1, 0.65), new THREE.MeshStandardMaterial({ color: 0x8d5b4c }));
+      seat.position.set(-1.3, 0.55, zOff); cafe.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.75, 0.1), new THREE.MeshStandardMaterial({ color: 0x8d5b4c }));
+      back.position.set(-1.3, 0.92, zOff + (zOff > 0 ? 0.28 : -0.28)); cafe.add(back);
+    });
+    parisGroup.add(cafe);
+
+    const louvreExt = new THREE.Group();
+    louvreExt.position.set(-9.2, 0.15, -48);
+    const museumExtWall = new THREE.Mesh(new THREE.BoxGeometry(6, 11, 14), new THREE.MeshStandardMaterial({ color: 0xf4e8c1 }));
+    museumExtWall.position.set(-3.5, 5.5, 0); louvreExt.add(museumExtWall);
+
+    const pyramid = new THREE.Mesh(
+      new THREE.ConeGeometry(2.3, 2.4, 4),
+      new THREE.MeshStandardMaterial({ color: 0xa8dadc, transparent: true, opacity: 0.75, metalness: 0.3, roughness: 0.1 })
+    );
+    pyramid.rotation.y = Math.PI / 4;
+    pyramid.position.set(1.4, 1.2, 3.8);
+    louvreExt.add(pyramid);
+
+    const redCarpetExt = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.06, 3.2), new THREE.MeshStandardMaterial({ color: 0xb51736 }));
+    redCarpetExt.position.set(1.2, 0.03, 0); louvreExt.add(redCarpetExt);
+
+    const entranceArch = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.2, 3.4), new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.6 }));
+    entranceArch.position.set(-0.4, 2.6, 0); louvreExt.add(entranceArch);
+    const entranceDark = new THREE.Mesh(new THREE.BoxGeometry(0.85, 4.6, 2.6), new THREE.MeshStandardMaterial({ color: 0x1a0b12 }));
+    entranceDark.position.set(-0.38, 2.3, 0); louvreExt.add(entranceDark);
+    parisGroup.add(louvreExt);
+
+    function buildLouvreCorridor() {
+      const hallLen = 58;
+      const hallW = 10.5;
+      const hallH = 7.5;
+
+      const floor = new THREE.Mesh(
+        new THREE.BoxGeometry(hallW, 0.4, hallLen),
+        new THREE.MeshStandardMaterial({ color: 0x5c3d2e, roughness: 0.4 })
+      );
+      floor.position.set(0, -0.2, -22);
+      corridorGroup.add(floor);
+
+      const carpet = new THREE.Mesh(
+        new THREE.BoxGeometry(3.6, 0.05, hallLen - 2),
+        new THREE.MeshStandardMaterial({ color: 0x9b111e, roughness: 0.85 })
+      );
+      carpet.position.set(0, 0.03, -22);
+      corridorGroup.add(carpet);
+
+      [-1.85, 1.85].forEach(gx => {
+        const trim = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.06, hallLen - 2),
+          new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.7 })
+        );
+        trim.position.set(gx, 0.03, -22);
+        corridorGroup.add(trim);
+      });
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x2b1922, roughness: 0.75 });
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, hallH, hallLen), wallMat);
+      leftWall.position.set(-hallW / 2, hallH / 2, -22);
+      corridorGroup.add(leftWall);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, hallH, hallLen), wallMat);
+      rightWall.position.set(hallW / 2, hallH / 2, -22);
+      corridorGroup.add(rightWall);
+
+      const endWall = new THREE.Mesh(new THREE.BoxGeometry(hallW, hallH, 0.6), wallMat);
+      endWall.position.set(0, hallH / 2, -50);
+      corridorGroup.add(endWall);
+
+      const ceiling = new THREE.Mesh(
+        new THREE.BoxGeometry(hallW, 0.5, hallLen),
+        new THREE.MeshStandardMaterial({ color: 0xf5ebe0 })
+      );
+      ceiling.position.set(0, hallH, -22);
+      corridorGroup.add(ceiling);
+
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.2 });
+      const lightGlow = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+
+      for (let z = 2; z >= -46; z -= 8) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 3.4), lightGlow);
+        panel.position.set(0, hallH - 0.28, z);
+        corridorGroup.add(panel);
+
+        [-3.4, 3.4].forEach(px => {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.14, 1.05), goldMat);
+          post.position.set(px, 0.52, z);
+          corridorGroup.add(post);
+        });
+      }
+
+      const photoPositions = [
+        { side: -1, z: -6,  idx: 0 },
+        { side:  1, z: -14, idx: 1 },
+        { side: -1, z: -22, idx: 2 },
+        { side:  1, z: -30, idx: 3 }
+      ];
+
+      photoPositions.forEach(p => {
+        const data = CONFIG.galleryPhotos[p.idx];
+        const xPos = p.side * (hallW / 2 - 0.36);
+
+        const gFrame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.3, 2.7), goldMat);
+        gFrame.position.set(xPos, 2.7, p.z);
+        corridorGroup.add(gFrame);
+
+        const photoPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.3, 2.9),
+          createGalleryPhotoMaterial(data)
+        );
+        photoPlane.rotation.y = p.side === -1 ? Math.PI / 2 : -Math.PI / 2;
+        photoPlane.position.set(xPos - p.side * 0.13, 2.7, p.z);
+        corridorGroup.add(photoPlane);
+
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.14, 1.4), goldMat);
+        lamp.position.set(xPos - p.side * 0.35, 4.6, p.z);
+        corridorGroup.add(lamp);
+      });
+
+      const masterFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.8, 0.3), goldMat);
+      masterFrame.position.set(0, 3.0, -49.6);
+      corridorGroup.add(masterFrame);
+
+      const masterPhoto = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.9, 3.3),
+        createGalleryPhotoMaterial(CONFIG.galleryPhotos[4])
+      );
+      masterPhoto.position.set(0, 3.0, -49.43);
+      corridorGroup.add(masterPhoto);
+    }
+    buildLouvreCorridor();
+
+    const river = new THREE.Mesh(new THREE.BoxGeometry(150, 0.2, 13), new THREE.MeshStandardMaterial({ color: 0x3a86ff, roughness: 0.15, metalness: 0.4 }));
+    river.position.set(0, -0.05, -76); parisGroup.add(river);
+
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.65, 13.5), new THREE.MeshStandardMaterial({ color: 0xc9ada7 }));
+    bridge.position.set(0, 0.15, -76); parisGroup.add(bridge);
+
+    const lColors = [0xffd166, 0xe63956, 0x06d6a0, 0xff9f1c];
+    [-5.4, 5.4].forEach(rx => {
+      const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 13), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+      railTop.position.set(rx, 1.45, -76); parisGroup.add(railTop);
+      const railBottom = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 13), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+      railBottom.position.set(rx, 0.55, -76); parisGroup.add(railBottom);
+      for (let lz = -82; lz <= -70; lz += 1.0) {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+        bar.position.set(rx, 1.0, lz); parisGroup.add(bar);
+        if (Math.abs(lz - (-76)) > 0.8) {
+          const lk = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.18), new THREE.MeshStandardMaterial({ color: lColors[Math.abs(Math.round(lz))%4], metalness: 0.6 }));
+          lk.position.set(rx, 1.25, lz); parisGroup.add(lk);
+        }
+      }
+    });
+
+    const realPadlock = new THREE.Group();
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xffc300, metalness: 0.85, roughness: 0.2 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xd9d9d9, metalness: 0.9, roughness: 0.15 });
+    realPadlock.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.48), brassMat));
+
+    const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.045, 10, 20, Math.PI), steelMat);
+    shackle.rotation.y = Math.PI / 2; shackle.position.set(0, 0.36, 0); realPadlock.add(shackle);
+
+    const lockCvs = document.createElement("canvas");
+    lockCvs.width = 128; lockCvs.height = 128;
+    const lctx = lockCvs.getContext("2d");
+    lctx.fillStyle = "#ffd60a"; lctx.fillRect(0, 0, 128, 128);
+    lctx.fillStyle = "#5c2b00"; lctx.font = "bold 20px Georgia"; lctx.textAlign = "center";
+    lctx.fillText("❤️", 64, 38); lctx.fillText(CONFIG.herName, 64, 68);
+    lctx.fillText("&", 64, 90); lctx.fillText(CONFIG.hisName, 64, 114);
+
+    const lockLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.36), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lockCvs) }));
+    lockLabel.rotation.y = -Math.PI / 2; lockLabel.position.set(-0.165, 0, 0); realPadlock.add(lockLabel);
+    realPadlock.position.set(4.6, 1.5, -76); realPadlock.visible = false; parisGroup.add(realPadlock);
+
+    const lockKey = new THREE.Group();
+    lockKey.add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32), brassMat));
+    const keyRing = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.02, 8, 16), brassMat);
+    keyRing.position.y = 0.18; lockKey.add(keyRing); lockKey.visible = false; parisGroup.add(lockKey);
+
+    const waterRipple = new THREE.Mesh(
+      new THREE.RingGeometry(0.15, 0.35, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    waterRipple.rotation.x = -Math.PI / 2; waterRipple.position.set(7.4, 0.08, -76);
+    waterRipple.visible = false; parisGroup.add(waterRipple);
+
+    function createPerson(shirt, hair, female) {
+      const p = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xf1c27d });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirt });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.95, 0.4), shirtMat);
+      torso.position.y = 1.32; torso.castShadow = true; p.add(torso);
+
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.82, 0.28), new THREE.MeshStandardMaterial({ color: 0x2b2d42 }));
+      legL.position.set(-0.19, 0.42, 0); p.add(legL);
+      const legR = legL.clone(); legR.position.x = 0.19; p.add(legR);
+
+      const armGeo = new THREE.BoxGeometry(0.2, 0.72, 0.22);
+      const armL = new THREE.Mesh(armGeo, shirtMat);
+      armL.position.set(-0.48, 1.35, 0);
+      p.add(armL);
+
+      const armR = new THREE.Mesh(armGeo, shirtMat);
+      armR.position.set(0.48, 1.35, 0);
+      p.add(armR);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 16), skin);
+      head.position.y = 2.1; head.castShadow = true; p.add(head);
+
+      if (female) {
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.82, 0.62), new THREE.MeshStandardMaterial({ color: hair }));
+        h.position.set(0, 2.0, -0.08); p.add(h);
+      } else {
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12, 0, Math.PI*2, 0, Math.PI/2), new THREE.MeshStandardMaterial({ color: hair }));
+        h.position.y = 2.14; p.add(h);
+      }
+
+      p.userData = { armL, armR };
+      return p;
+    }
+
+    const buglem = createPerson(0xffffff, 0x3d2314, true);
+    const omer = createPerson(0xe9c46a, 0x2b1b12, false);
+    buglem.position.set(-0.55, 0, 8);
+    omer.position.set(0.55, 0, 8);
+    parisGroup.add(buglem); parisGroup.add(omer);
+
+    const hugHearts = [];
+    const heartMat = new THREE.MeshBasicMaterial({ color: 0xff2a6d });
+    for (let i = 0; i < 18; i++) {
+      const h = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), heartMat);
+      h.visible = false;
+      parisGroup.add(h);
+      hugHearts.push({
+        mesh: h,
+        offsetX: (Math.random() - 0.5) * 2.2,
+        offsetZ: (Math.random() - 0.5) * 2.2,
+        speed: 1.2 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    const waiter = createPerson(0x111111, 0x222222, false);
+    const silverTray = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.4, 0.05, 20), steelMat);
+    silverTray.position.set(0, 1.35, 0.45); waiter.add(silverTray);
+    const trayCup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.2), new THREE.MeshStandardMaterial({ color: 0xe63956 }));
+    trayCup.position.set(0, 1.47, 0.45); waiter.add(trayCup);
+    waiter.position.set(12.2, 0.15, -18); waiter.rotation.y = -Math.PI / 2;
+    parisGroup.add(waiter);
+
+    const npcs = [];
+    [
+      { x: -7.2, z: -5, dir: -1, shirt: 0x457b9d, hair: 0x1d1e2c, fem: true },
+      { x: 7.2, z: -34, dir: 1, shirt: 0xe76f51, hair: 0x3d2314, fem: false },
+      { x: -7.2, z: -62, dir: -1, shirt: 0x2a9d8f, hair: 0x5c3a21, fem: true },
+      { x: 7.2, z: -88, dir: 1, shirt: 0x6d597a, hair: 0x111111, fem: false }
+    ].forEach(cfg => {
+      const npc = createPerson(cfg.shirt, cfg.hair, cfg.fem);
+      npc.position.set(cfg.x, 0.15, cfg.z);
+      parisGroup.add(npc);
+      npcs.push({ mesh: npc, dir: cfg.dir, minZ: cfg.z - 12, maxZ: cfg.z + 12 });
+    });
+
+    const zones = [
+      { id: "CAFE", x: 4.5, z: -18, btn: "Buraya Otur ☕", done: false },
+      { id: "LOUVRE", x: -4.5, z: -48, btn: "Louvre Müzesine Gir 🖼️", done: false },
+      { id: "BRIDGE", x: 0, z: -76, btn: "Kilidi Tak 🔒", done: false },
+      { id: "EIFFEL", x: 0, z: -104, btn: "Eyfel Önünde Sarıl 🗼❤️", done: false }
+    ];
+
+    const ringGeo = new THREE.RingGeometry(1.1, 1.55, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff3b6b, side: THREE.DoubleSide });
+    zones.forEach(z => {
+      const r = new THREE.Mesh(ringGeo, ringMat);
+      r.rotation.x = -Math.PI / 2; r.position.set(z.x, 0.08, z.z);
+      parisGroup.add(r); z.mesh = r;
+    });
+
+    const endCorridorRing = new THREE.Mesh(ringGeo, ringMat);
+    endCorridorRing.rotation.x = -Math.PI / 2;
+    endCorridorRing.position.set(0, 0.08, -44);
+    corridorGroup.add(endCorridorRing);
+
+    let flightTime = 0;
+    function startFlight() {
+      state = "FLIGHT"; showScreen(null);
+      flightGroup.visible = true; parisGroup.visible = false; corridorGroup.visible = false;
+      camera.position.set(0, 3, 10); camera.lookAt(0, 0, 0); flightTime = 0;
+    }
+
+    function startParis() {
+      state = "WALKING"; flightGroup.visible = false; parisGroup.visible = true; corridorGroup.visible = false;
+      camYaw = 0; camPitch = 0;
+      document.getElementById("hud").classList.remove("hidden");
+      document.getElementById("controls-hint").classList.remove("hidden");
+    }
+
+    function enterLouvreCorridor() {
+      parisGroup.visible = false;
+      corridorGroup.visible = true;
+      corridorGroup.add(buglem);
+      corridorGroup.add(omer);
+
+      buglem.position.set(-0.55, 0.05, 3);
+      omer.position.set(0.55, 0.05, 3);
+      camYaw = 0; camPitch = 0;
+
+      scene.background = new THREE.Color(0x1f1118);
+      scene.fog = new THREE.FogExp2(0x1f1118, 0.014);
+
+      document.getElementById("hud-sub").innerText = "Le Louvre Koridoru: İleri yürü, yanlardaki fotoğraflarımıza bak 🖼️";
+      document.getElementById("controls-hint").classList.remove("hidden");
+      state = "CORRIDOR_WALK";
+    }
+
+    function exitLouvreCorridor() {
+      document.getElementById("overlay-card").classList.add("hidden");
+      document.getElementById("controls-hint").classList.remove("hidden");
+
+      corridorGroup.visible = false;
+      parisGroup.visible = true;
+      parisGroup.add(buglem);
+      parisGroup.add(omer);
+
+      buglem.position.set(-0.55, 0, -52);
+      omer.position.set(0.55, 0, -52);
+      camYaw = 0; camPitch = 0;
+
+      scene.background = new THREE.Color(0xfce1e4);
+      scene.fog = new THREE.FogExp2(0xfce1e4, 0.0042);
+
+      document.getElementById("hud-sub").innerText = "Sıradaki Durak: Sen Nehri Aşk Kilidi Köprüsü 🔒";
+      currentZone = null;
+      activeSceneType = null;
+      state = "WALKING";
+    }
+
+    const keys = {};
+    window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+    function triggerAction() {
+      if (!currentZone) return;
+      const z = currentZone;
+      z.done = true;
+      if (z.mesh) z.mesh.visible = false;
+      document.getElementById("action-btn").classList.add("hidden");
+
+      if (z.id === "LOUVRE") {
+        enterLouvreCorridor();
+        return;
+      }
+
+      if (z.id === "CORRIDOR_END") {
+        endCorridorRing.visible = false;
+        state = "SCENE_VIEW";
+        activeSceneType = "CORRIDOR_END";
+        const overlay = document.getElementById("overlay-card");
+        const content = document.getElementById("overlay-content");
+        content.innerHTML = `
+          <div style="font-size:0.75rem; color:#e63956; font-weight:600;">LE LOUVRE • BAŞYAPIT ✨</div>
+          <div class="handwriting">"Müzedeki en güzel eser bizim hikayemiz... ❤️"</div>
+          <button class="btn-primary" onclick="exitLouvreCorridor()">Müzeden Çık ➡️</button>
+        `;
+        overlay.classList.remove("hidden");
+        return;
+      }
+
+      state = "SCENE_VIEW";
+      activeSceneType = z.id;
+      sceneTimer = 0;
+
+      const overlay = document.getElementById("overlay-card");
+      const content = document.getElementById("overlay-content");
+
+      if (z.id === "CAFE") {
+        buglem.position.set(8.1, 0.02, -19.25);
+        omer.position.set(8.1, 0.02, -16.75);
+        waiter.position.set(11.4, 0.15, -18);
+        trayCup.visible = true;
+        tableItems.visible = false;
+        movingCup.position.set(-1.3, 1.24, 0.35);
+        hiddenNote.position.set(-1.3, 1.155, 0.35);
+        hiddenNote.scale.set(0.35, 1, 0.35);
+
+        content.innerHTML = `
+          <div style="font-size:0.75rem; color:#e63956; font-weight:600;">CAFÉ DE PARIS ☕</div>
+          <p id="cafe-status" style="font-size:0.82rem; color:#555; margin:6px 0;">Garson kahveleri getiriyor...</p>
+          <div id="coffee-note-area" class="hidden">
+            <div class="handwriting">"${CONFIG.coffeeNote}"</div>
+            <button class="btn-primary" onclick="finishScene('Sıradaki Durak: Sol taraftaki Louvre Müzesi 🖼️')">Devam Et ➡️</button>
+          </div>
+        `;
+        overlay.classList.remove("hidden");
+      } else if (z.id === "BRIDGE") {
+        buglem.position.set(4.1, 0.45, -75.4);
+        omer.position.set(4.1, 0.45, -76.6);
+        realPadlock.visible = true;
+        realPadlock.position.set(4.5, 1.55, -76);
+        shackle.position.y = 0.36;
+        lockKey.visible = false;
+        waterRipple.visible = false;
+        waterRipple.scale.set(1, 1, 1);
+
+        content.innerHTML = `
+          <div style="font-size:0.75rem; color:#e63956; font-weight:600;">PONT DES ARTS 🔒</div>
+          <p id="bridge-status" style="font-size:0.82rem; color:#555; margin:6px 0;">Kilit korkuluğa takılıyor...</p>
+          <div id="bridge-note-area" class="hidden">
+            <div class="handwriting">"${CONFIG.herName} & ${CONFIG.hisName} — Kilitlendi ve anahtarı Sen Nehri'ne atıldı! ❤️"</div>
+            <button class="btn-primary" onclick="finishScene('Son Durak: Eyfel Kulesi 🗼❤️')">Eyfel Kulesi'ne Yürü ➡️</button>
+          </div>
+        `;
+        overlay.classList.remove("hidden");
+      } else if (z.id === "EIFFEL") {
+        buglem.position.set(-0.9, 0, -106);
+        omer.position.set(0.9, 0, -106);
+        hugHearts.forEach(h => {
+          h.mesh.visible = true;
+          h.mesh.position.set(h.offsetX, 1.5 + Math.random() * 2, -106 + h.offsetZ);
+        });
+        document.getElementById("hud-sub").innerText = "Eyfel Kulesi Önünde • Buğlem & Ömer ❤️";
+
+        content.innerHTML = `
+          <div style="font-size:1.5rem;">🗼❤️✨</div>
+          <div class="handwriting">"${CONFIG.hugMessage}"</div>
+          <button class="btn-primary" onclick="location.reload()">Baştan Oyna 🔄</button>
+        `;
+        overlay.classList.remove("hidden");
+      }
+    }
+
+    function finishScene(nextText) {
+      document.getElementById("overlay-card").classList.add("hidden");
+      document.getElementById("hud-sub").innerText = nextText;
+
+      buglem.position.set(-0.55, 0, buglem.position.z);
+      omer.position.set(0.55, 0, omer.position.z);
+      buglem.rotation.set(0, 0, 0);
+      omer.rotation.set(0, 0, 0);
+      activeSceneType = null;
+      currentZone = null;
+      state = "WALKING";
+    }
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const t = clock.getElapsedTime();
+
+      if (state === "FLIGHT") {
+        flightTime += dt;
+        plane.position.y = Math.sin(t * 3) * 0.3;
+        clouds.forEach(c => {
+          c.position.z += 28 * dt;
+          if (c.position.z > 20) c.position.z = -60;
+        });
+        if (flightTime > 3.2) startParis();
+      }
+
+      if (parisGroup.visible) {
+        npcs.forEach(n => {
+          n.mesh.position.z += n.dir * 2.4 * dt;
+          n.mesh.position.y = 0.15 + Math.abs(Math.sin(t * 7)) * 0.08;
+          if (n.mesh.position.z > n.maxZ) n.dir = -1;
+          if (n.mesh.position.z < n.minZ) n.dir = 1;
+        });
+      }
+
+      if (state === "WALKING") {
+        let mz = 0, mx = 0;
+        if (keys["w"] || keys["arrowup"]) mz -= 1;
+        if (keys["s"] || keys["arrowdown"]) mz += 1;
+        if (keys["a"] || keys["arrowleft"]) mx -= 1;
+        if (keys["d"] || keys["arrowright"]) mx += 1;
+
+        const cx = (buglem.position.x + omer.position.x) / 2;
+        const cz = (buglem.position.z + omer.position.z) / 2;
+        const nx = Math.max(-5.2, Math.min(5.2, cx + mx * 11 * dt));
+        const nz = Math.max(-106, Math.min(10, cz + mz * 11 * dt));
+
+        buglem.position.set(nx - 0.55, (mz || mx) ? Math.abs(Math.sin(t * 11)) * 0.12 : 0, nz);
+        omer.position.set(nx + 0.55, (mz || mx) ? Math.abs(Math.cos(t * 11)) * 0.12 : 0, nz);
+
+        const dist = 8.8;
+        const camX = nx + Math.sin(camYaw) * dist;
+        const camZ = nz + Math.cos(camYaw) * dist;
+        const camY = 3.8 + camPitch * 6.0;
+
+        camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.14);
+        camera.lookAt(
+          nx - Math.sin(camYaw) * 12,
+          3.4 - camPitch * 5.0,
+          nz - Math.cos(camYaw) * 12
+        );
+
+        let found = null;
+        zones.forEach(z => {
+          z.mesh.scale.setScalar(1 + Math.sin(t * 4) * 0.12);
+          if (!z.done && Math.hypot(nx - z.x, nz - z.z) < 2.6) found = z;
+        });
+
+        const btn = document.getElementById("action-btn");
+        if (found) {
+          currentZone = found;
+          btn.innerText = found.btn;
+          btn.classList.remove("hidden");
+        } else {
+          currentZone = null;
+          btn.classList.add("hidden");
+        }
+      }
+
+      if (state === "CORRIDOR_WALK") {
+        let mz = 0, mx = 0;
+        if (keys["w"] || keys["arrowup"]) mz -= 1;
+        if (keys["s"] || keys["arrowdown"]) mz += 1;
+        if (keys["a"] || keys["arrowleft"]) mx -= 1;
+        if (keys["d"] || keys["arrowright"]) mx += 1;
+
+        const cx = (buglem.position.x + omer.position.x) / 2;
+        const cz = (buglem.position.z + omer.position.z) / 2;
+        const nx = Math.max(-2.6, Math.min(2.6, cx + mx * 9 * dt));
+        const nz = Math.max(-44.5, Math.min(4.5, cz + mz * 9 * dt));
+
+        buglem.position.set(nx - 0.55, 0.05 + ((mz || mx) ? Math.abs(Math.sin(t * 11)) * 0.11 : 0), nz);
+        omer.position.set(nx + 0.55, 0.05 + ((mz || mx) ? Math.abs(Math.cos(t * 11)) * 0.11 : 0), nz);
+
+        const dist = 6.5;
+        const camX = nx + Math.sin(camYaw) * dist;
+        const camZ = nz + Math.cos(camYaw) * dist;
+        const camY = 3.0 + camPitch * 4.0;
+
+        camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.14);
+        camera.lookAt(
+          nx - Math.sin(camYaw) * 9,
+          2.6 - camPitch * 3.5,
+          nz - Math.cos(camYaw) * 9
+        );
+
+        endCorridorRing.scale.setScalar(1 + Math.sin(t * 4) * 0.12);
+        const btn = document.getElementById("action-btn");
+        if (Math.hypot(nx - 0, nz - (-44)) < 2.6) {
+          currentZone = { id: "CORRIDOR_END" };
+          btn.innerText = "Son Tabloya Bak ✨";
+          btn.classList.remove("hidden");
+        } else {
+          currentZone = null;
+          btn.classList.add("hidden");
+        }
+      }
+
+      if (state === "SCENE_VIEW") {
+        sceneTimer += dt;
+
+        if (activeSceneType === "CAFE") {
+          const statusEl = document.getElementById("cafe-status");
+          const noteArea = document.getElementById("coffee-note-area");
+
+          if (sceneTimer < 1.3) {
+            waiter.position.x = THREE.MathUtils.lerp(11.4, 9.2, sceneTimer / 1.3);
+            waiter.position.y = 0.15 + Math.abs(Math.sin(t * 10)) * 0.08;
+            camera.position.lerp(new THREE.Vector3(6.2, 2.9, -18), 0.08);
+            camera.lookAt(8.3, 1.3, -18);
+          } else if (sceneTimer < 2.1) {
+            waiter.position.y = 0.15;
+            trayCup.visible = false;
+            tableItems.visible = true;
+            if (statusEl) statusEl.innerText = "Fincanın altında bir şey var...";
+            camera.position.lerp(new THREE.Vector3(7.1, 2.35, -17.65), 0.1);
+            camera.lookAt(8.1, 1.32, -17.65);
+          } else if (sceneTimer < 3.4) {
+            const p = Math.min(1, (sceneTimer - 2.1) / 1.1);
+            movingCup.position.y = 1.24 + Math.sin(p * Math.PI) * 0.35;
+            movingCup.position.z = 0.35 + p * 0.42;
+            movingCup.position.x = -1.3 - p * 0.18;
+
+            hiddenNote.position.y = 1.16 + p * 0.06;
+            hiddenNote.rotation.y = p * 0.15;
+            const sc = 0.35 + p * 0.95;
+            hiddenNote.scale.set(sc, 1, sc);
+
+            camera.position.lerp(new THREE.Vector3(7.35, 2.15, -17.65), 0.1);
+            camera.lookAt(8.1, 1.32, -17.65);
+          } else {
+            if (statusEl) statusEl.classList.add("hidden");
+            if (noteArea) noteArea.classList.remove("hidden");
+            camera.position.lerp(new THREE.Vector3(7.45, 2.05, -17.65), 0.08);
+            camera.lookAt(8.1, 1.32, -17.65);
+          }
+        } else if (activeSceneType === "CORRIDOR_END") {
+          camera.position.lerp(new THREE.Vector3(0, 2.9, -43.5), 0.08);
+          camera.lookAt(0, 3.0, -49.5);
+        } else if (activeSceneType === "BRIDGE") {
+          const statusEl = document.getElementById("bridge-status");
+          const noteArea = document.getElementById("bridge-note-area");
+
+          if (sceneTimer < 1.0) {
+            const p = sceneTimer / 1.0;
+            realPadlock.position.x = THREE.MathUtils.lerp(4.5, 5.4, p);
+            realPadlock.position.y = THREE.MathUtils.lerp(1.55, 1.18, p);
+            camera.position.lerp(new THREE.Vector3(3.9, 1.75, -76), 0.1);
+            camera.lookAt(5.4, 1.2, -76);
+          } else if (sceneTimer < 1.6) {
+            const p = (sceneTimer - 1.0) / 0.6;
+            shackle.position.y = THREE.MathUtils.lerp(0.36, 0.21, p);
+            if (statusEl) statusEl.innerText = "Kilitlendi! Şimdi anahtar Sen Nehri'ne atılıyor...";
+          } else if (sceneTimer < 2.8) {
+            lockKey.visible = true;
+            const p = (sceneTimer - 1.6) / 1.2;
+            lockKey.position.x = 5.4 + p * 2.2;
+            lockKey.position.y = 1.3 + Math.sin(p * Math.PI) * 1.1 - p * 1.35;
+            lockKey.position.z = -76;
+            lockKey.rotation.z += 12 * dt;
+            lockKey.rotation.x += 8 * dt;
+
+            camera.position.lerp(new THREE.Vector3(4.3, 2.1, -74.5), 0.08);
+            camera.lookAt(lockKey.position.x, Math.max(0.2, lockKey.position.y), -76);
+          } else {
+            lockKey.visible = false;
+            waterRipple.visible = true;
+            const rp = (sceneTimer - 2.8) % 1.5;
+            waterRipple.scale.setScalar(1 + rp * 3.5);
+            waterRipple.material.opacity = Math.max(0, 0.9 - rp * 0.6);
+
+            if (statusEl) statusEl.classList.add("hidden");
+            if (noteArea) noteArea.classList.remove("hidden");
+            camera.position.lerp(new THREE.Vector3(4.2, 1.85, -76), 0.08);
+            camera.lookAt(5.6, 1.0, -76);
+          }
+        } else if (activeSceneType === "EIFFEL") {
+          buglem.rotation.y = Math.PI / 2;
+          omer.rotation.y = -Math.PI / 2;
+          buglem.position.x = THREE.MathUtils.lerp(buglem.position.x, -0.26, 0.08);
+          omer.position.x = THREE.MathUtils.lerp(omer.position.x, 0.26, 0.08);
+
+          const sway = Math.sin(t * 2.5) * 0.04;
+          buglem.rotation.z = sway;
+          omer.rotation.z = -sway;
+
+          buglem.userData.armL.rotation.x = -Math.PI / 2.2;
+          buglem.userData.armL.position.set(-0.42, 1.48, 0.28);
+          buglem.userData.armR.rotation.x = -Math.PI / 2.2;
+          buglem.userData.armR.position.set(0.42, 1.48, 0.28);
+
+          omer.userData.armL.rotation.x = -Math.PI / 2.1;
+          omer.userData.armL.position.set(-0.44, 1.54, 0.3);
+          omer.userData.armR.rotation.x = -Math.PI / 2.1;
+          omer.userData.armR.position.set(0.44, 1.54, 0.3);
+
+          hugHearts.forEach(h => {
+            h.mesh.position.y += h.speed * dt;
+            h.mesh.rotation.y += 2.5 * dt;
+            h.mesh.position.x = h.offsetX + Math.sin(t * 2 + h.phase) * 0.25;
+            if (h.mesh.position.y > 6.5) h.mesh.position.y = 1.4;
+          });
+
+          const orbitAngle = camYaw + Math.sin(t * 0.4) * 0.22;
+          const dist = 7.2;
+          camera.position.lerp(
+            new THREE.Vector3(Math.sin(orbitAngle) * dist, 2.7 + camPitch * 4, -106 + Math.cos(orbitAngle) * dist),
+            0.08
+          );
+          camera.lookAt(0, 9.5, -135);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
